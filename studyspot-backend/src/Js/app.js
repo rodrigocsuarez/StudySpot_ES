@@ -31,7 +31,66 @@ if ("geolocation" in navigator) {
 
 let layerMarcadores = L.layerGroup().addTo(mapa);
 
-let rotaAtualLayer = null; 
+let rotaAtualLayer = null;
+let passosRotaAtual = [];
+let indicePassoAtual = 0;
+let marcadorPassoAtual = null;
+
+function mostrarPassoAtual(fazerZoom = true) {
+    if (!passosRotaAtual.length) return;
+    const passo = passosRotaAtual[indicePassoAtual];
+
+    document.getElementById('nav-contador').innerText = `Passo ${indicePassoAtual + 1} de ${passosRotaAtual.length}`;
+    document.getElementById('nav-instrucao').innerText = passo.instrucao;
+    document.getElementById('nav-dist-passo').innerText = passo.distancia_m > 0 ? `${passo.distancia_m} m` : 'Destino';
+
+    document.getElementById('btn-passo-anterior').disabled = indicePassoAtual === 0;
+    document.getElementById('btn-passo-seguinte').disabled = indicePassoAtual === passosRotaAtual.length - 1;
+
+    if (marcadorPassoAtual) {
+        mapa.removeLayer(marcadorPassoAtual);
+    }
+
+    marcadorPassoAtual = L.circleMarker([passo.lat, passo.lng], {
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#f97316',
+        fillOpacity: 1,
+        radius: 9
+    }).addTo(mapa).bindPopup(`<strong>Passo ${indicePassoAtual + 1}</strong><br>${passo.instrucao}`);
+
+    if (fazerZoom) {
+        mapa.flyTo([passo.lat, passo.lng], 18, { duration: 0.7 });
+        marcadorPassoAtual.openPopup();
+    }
+}
+
+function mudarPasso(delta) {
+    const novoIndice = indicePassoAtual + delta;
+    if (novoIndice < 0 || novoIndice >= passosRotaAtual.length) return;
+    indicePassoAtual = novoIndice;
+    mostrarPassoAtual(true);
+}
+
+function verRotaToda() {
+    if (rotaAtualLayer) {
+        mapa.fitBounds(rotaAtualLayer.getBounds(), { padding: [50, 50] });
+    }
+}
+
+function fecharNavegacao() {
+    document.getElementById('painel-navegacao').classList.add('hidden');
+    if (rotaAtualLayer) {
+        mapa.removeLayer(rotaAtualLayer);
+        rotaAtualLayer = null;
+    }
+    if (marcadorPassoAtual) {
+        mapa.removeLayer(marcadorPassoAtual);
+        marcadorPassoAtual = null;
+    }
+    passosRotaAtual = [];
+    indicePassoAtual = 0;
+}
 
 async function desenharRotaAteSpot(latDestino, lngDestino) {
     try {
@@ -58,10 +117,25 @@ async function desenharRotaAteSpot(latDestino, lngDestino) {
                 rotaAtualLayer = L.polyline(coordenadas, {
                     color: '#4f46e5',
                     weight: 5,
-                    opacity: 0.8
+                    opacity: 0.85
                 }).addTo(mapa);
 
-                mapa.fitBounds(rotaAtualLayer.getBounds(), { padding: [50, 50] });
+                mapa.fitBounds(rotaAtualLayer.getBounds(), { padding: [60, 60] });
+            }
+
+            // Atualizar painel de navegação passo a passo (Citymapper)
+            passosRotaAtual = dados.passos || [];
+            indicePassoAtual = 0;
+
+            const painel = document.getElementById('painel-navegacao');
+            if (painel && passosRotaAtual.length > 0) {
+                const distKm = dados.distancia_metros >= 1000
+                    ? `${(dados.distancia_metros / 1000).toFixed(2)} km`
+                    : `${Math.round(dados.distancia_metros)} m`;
+                document.getElementById('nav-resumo-ia').innerText = `${distKm} · Custo A*: ${dados.custo}`;
+                document.getElementById('nav-nos-ia').innerText = `IA (A*): ${(dados.nos_rota || []).join(' → ')}`;
+                painel.classList.remove('hidden');
+                mostrarPassoAtual(false);
             }
         }
     } catch (erro) {

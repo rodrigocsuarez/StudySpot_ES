@@ -53,10 +53,42 @@ if ($esta_logado) {
         </div>
     </header>
 
-    <div class="flex flex-col md:flex-row flex-1 h-full relative">
+    <div class="flex flex-col md:flex-row flex-1 min-h-0 relative">
         
         <main class="w-full md:w-2/3 min-h-[50vh] md:h-full relative z-0 order-1 md:order-2">
             <div id="meuMapa" class="absolute inset-0 w-full h-full"></div>
+
+            <!-- Painel flutuante de navegação passo a passo (estilo Citymapper) -->
+            <div id="painel-navegacao" class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[500] w-[92%] max-w-lg bg-white/95 backdrop-blur rounded-xl shadow-2xl border border-indigo-100 p-4">
+                <div class="flex items-center justify-between gap-2 border-b border-gray-100 pb-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-indigo-700">🧭 Navegação A*</span>
+                        <span id="nav-resumo-ia" class="text-[11px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-semibold"></span>
+                    </div>
+                    <button onclick="fecharNavegacao()" class="text-gray-400 hover:text-gray-700 font-bold text-lg leading-none px-1" title="Fechar rota">&times;</button>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                    <span id="nav-contador" class="font-semibold uppercase tracking-wide">Passo 1 de 1</span>
+                    <span id="nav-dist-passo" class="font-bold text-emerald-600"></span>
+                </div>
+
+                <p id="nav-instrucao" class="text-base font-bold text-gray-800 mb-2">A calcular indicações...</p>
+
+                <p id="nav-nos-ia" class="text-[11px] text-gray-500 bg-gray-50 rounded px-2 py-1 mb-3 truncate" title="Nós escolhidos pelo algoritmo A*"></p>
+
+                <div class="flex items-center justify-between gap-2">
+                    <button id="btn-passo-anterior" onclick="mudarPasso(-1)" class="flex-1 bg-gray-100 hover:bg-gray-200 disabled:opacity-40 text-gray-800 font-bold py-2 px-3 rounded-lg text-sm transition">
+                        ◀ Anterior
+                    </button>
+                    <button onclick="verRotaToda()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold py-2 px-3 rounded-lg text-xs transition" title="Ver percurso completo">
+                        🗺️ Rota toda
+                    </button>
+                    <button id="btn-passo-seguinte" onclick="mudarPasso(1)" class="flex-1 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold py-2 px-3 rounded-lg text-sm transition">
+                        Seguinte ▶
+                    </button>
+                </div>
+            </div>
         </main>
 
         <aside class="w-full md:w-1/3 h-1/2 md:h-full bg-white shadow-lg z-10 p-4 md:p-6 overflow-y-auto flex flex-col order-2 md:order-1">
