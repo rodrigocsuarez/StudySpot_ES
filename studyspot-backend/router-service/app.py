@@ -8,9 +8,12 @@ import traceback
 app = Flask(__name__)
 CORS(app)
 
+# A Linha do Norte (comboio) divide Moscavide (Oeste) do Parque das Nações (Este)
+LINHA_COMBOIO_LNG = -9.0987
+
 
 class Node:
-    """Representa um ponto (nó) no grafo de Moscavide / Oriente para o algoritmo A*."""
+    """Representa um cruzamento pedonal no grafo para o algoritmo A*."""
 
     def __init__(self, name, position):
         self.name = name
@@ -62,48 +65,50 @@ def traduzir_manobra(maneuver, nome_rua):
 
 def criar_grafo(fator_lotacao_extra=0.0):
     """
-    Constrói o grafo de Moscavide / Parque das Nações respeitando a Linha do Norte (comboio).
-    As ligações entre o lado Oeste (Moscavide) e o lado Este (Parque das Nações)
-    acontecem apenas nas passagens reais (ponte da Rua 1º de Maio a Norte e Gare do Oriente a Sul).
+    Constrói o grafo de cruzamentos pedonais de Moscavide e Parque das Nações,
+    respeitando a Linha do Norte (comboio). Nenhum StudySpot é nó de passagem:
+    os nós são apenas cruzamentos reais de ruas/avenidas.
     Cada aresta tem: (no_vizinho, distancia_base_metros, lotacao_0_a_1).
     """
     nos = {
-        # Lado Oeste da Linha do Norte (Moscavide / Quinta das Laranjeiras)
-        "padaria_moscavide": Node("Padaria Portuguesa - Moscavide", (38.775841, -9.102812)),
-        "biblioteca_moscavide": Node("Biblioteca Municipal de Moscavide", (38.774912, -9.101543)),
-        "rotunda_moscavide_oeste": Node("Rua João Pinto Ribeiro (Moscavide Oeste)", (38.774895, -9.105301)),
-        "cowork_norte": Node("Parque das Nações Norte Cowork", (38.772530, -9.099521)),
-        "av_aquilino_oeste": Node("Av. Aquilino Ribeiro Machado (Oeste)", (38.768573, -9.103195)),
-        # Passagem Sul (Gare do Oriente)
-        "gare_oriente": Node("Gare do Oriente", (38.767801, -9.099121)),
+        # Lado Oeste da Linha do Norte (Moscavide / Bairro Oriente)
+        "av_moscavide_norte": Node("Av. de Moscavide (Norte)", (38.778466, -9.102979)),
+        "rua_1_maio_centro": Node("Cruzamento Rua 1º de Maio / Av. Moscavide", (38.775104, -9.101800)),
+        "rua_joao_pinto_ribeiro": Node("Rua João Pinto Ribeiro (Moscavide Oeste)", (38.774895, -9.105301)),
+        "bairro_oriente": Node("Bairro Oriente (Rua Carlos Daniel)", (38.771452, -9.102968)),
+        "estrada_moscavide": Node("Estrada de Moscavide (Quinta das Laranjeiras)", (38.772548, -9.099705)),
+        "av_aquilino_oriente": Node("Av. Aquilino Ribeiro Machado (Oriente Oeste)", (38.768569, -9.102500)),
         # Lado Este da Linha do Norte (Parque das Nações)
-        "rotunda_dom_joao_norte": Node("Av. da Boa Esperança / Dom João II", (38.775084, -9.096813)),
+        "av_boa_esperanca": Node("Av. da Boa Esperança (Ponte Moscavide)", (38.775084, -9.096813)),
         "av_dom_joao_meio": Node("Av. Dom João II (Via Principal)", (38.771511, -9.097416)),
+        "gare_oriente_este": Node("Gare do Oriente (Av. Dom João II Sul)", (38.768522, -9.097540)),
         "alameda_oceanos_norte": Node("Alameda dos Oceanos (Norte)", (38.775000, -9.094206)),
         "alameda_oceanos_sul": Node("Alameda dos Oceanos (MEO Arena)", (38.770514, -9.094886)),
     }
 
-    # Lotação da via principal (0.0 = livre, 1.0 = lotação máxima)
-    # Por defeito começa alta (0.85) para demonstrar o A* a desviar para vias mais calmas.
+    # Lotação nas artérias principais (0.0 = livre, 1.0 = lotação máxima)
     lot_principal = min(1.0, max(0.0, 0.85 + fator_lotacao_extra))
 
     arestas_definicao = [
-        # Lado Oeste (Moscavide)
-        ("padaria_moscavide", "biblioteca_moscavide", 0.1),
-        ("padaria_moscavide", "rotunda_moscavide_oeste", 0.15),
-        ("rotunda_moscavide_oeste", "biblioteca_moscavide", 0.15),
-        ("biblioteca_moscavide", "cowork_norte", 0.15),
-        ("rotunda_moscavide_oeste", "av_aquilino_oeste", 0.25),
-        ("av_aquilino_oeste", "gare_oriente", 0.2),
-        # Passagem Norte (sobre a linha do comboio: Rua 1º de Maio -> Av. Boa Esperança)
-        ("biblioteca_moscavide", "rotunda_dom_joao_norte", 0.2),
+        # Lado Oeste (Moscavide / Bairro Oriente)
+        ("av_moscavide_norte", "rua_1_maio_centro", 0.2),
+        ("av_moscavide_norte", "rua_joao_pinto_ribeiro", 0.1),
+        ("rua_joao_pinto_ribeiro", "rua_1_maio_centro", 0.15),
+        ("rua_1_maio_centro", "estrada_moscavide", 0.15),
+        ("estrada_moscavide", "av_aquilino_oriente", 0.2),
+        ("rua_joao_pinto_ribeiro", "bairro_oriente", 0.1),
+        ("bairro_oriente", "av_aquilino_oriente", 0.1),
+        ("bairro_oriente", "estrada_moscavide", 0.1),
+        # Passagens reais sobre/sob a Linha do Norte (Oeste <-> Este)
+        ("rua_1_maio_centro", "av_boa_esperanca", 0.2),
+        ("av_aquilino_oriente", "gare_oriente_este", 0.2),
         # Lado Este — Via Principal (Av. Dom João II, sujeita a lotação)
-        ("rotunda_dom_joao_norte", "av_dom_joao_meio", lot_principal),
-        ("av_dom_joao_meio", "gare_oriente", lot_principal),
+        ("av_boa_esperanca", "av_dom_joao_meio", lot_principal),
+        ("av_dom_joao_meio", "gare_oriente_este", lot_principal),
         # Lado Este — Via Alternativa Calma (Alameda dos Oceanos)
-        ("rotunda_dom_joao_norte", "alameda_oceanos_norte", 0.05),
+        ("av_boa_esperanca", "alameda_oceanos_norte", 0.05),
         ("alameda_oceanos_norte", "alameda_oceanos_sul", 0.05),
-        ("alameda_oceanos_sul", "gare_oriente", 0.1),
+        ("alameda_oceanos_sul", "gare_oriente_este", 0.1),
     ]
 
     grafo = {no: [] for no in nos.values()}
@@ -118,10 +123,19 @@ def criar_grafo(fator_lotacao_extra=0.0):
 
 
 def encontrar_no_mais_proximo(coords, grafo):
-    """Encontra o nó do grafo mais próximo de uma coordenada (lat, lng) qualquer."""
+    """
+    Encontra o cruzamento mais próximo do mesmo lado da Linha do Norte (comboio),
+    evitando associar um spot de Moscavide a uma avenida do Parque das Nações.
+    """
+    lado_oeste = coords[1] < LINHA_COMBOIO_LNG
+    candidatos = [
+        no for no in grafo.keys()
+        if (no.position[1] < LINHA_COMBOIO_LNG) == lado_oeste
+    ] or list(grafo.keys())
+
     melhor_no = None
     menor_dist = float("inf")
-    for no in grafo.keys():
+    for no in candidatos:
         d = calcular_heuristica(coords, no.position)
         if d < menor_dist:
             menor_dist = d
@@ -182,7 +196,7 @@ def calculate_route():
     try:
         data = request.get_json(silent=True) or {}
 
-        origem_coords = data.get('origem', [38.7678, -9.0991])
+        origem_coords = data.get('origem', [38.768569, -9.102500])
         destino_coords = data.get('destino', [38.774912, -9.101543])
         fator_lotacao_extra = float(data.get('lotacao_extra', 0.0))
 
@@ -201,11 +215,21 @@ def calculate_route():
         if not caminho_nos:
             return jsonify({"sucesso": False, "erro": "Rota não encontrada pelo algoritmo A*"}), 404
 
-        # Waypoints escolhidos pelo A* (origem real -> nós A* -> destino real)
+        # Construir waypoints com regra anti-recuo:
+        # - Trajetos muito curtos (< 400 m) do mesmo lado da linha vão diretos.
+        # - Nos restantes, só inclui cruzamentos que aproximam efetivamente do destino.
+        dist_direta = calcular_heuristica(ponto_origem, ponto_destino)
+        mesmo_lado = (lng_origem < LINHA_COMBOIO_LNG) == (lng_destino < LINHA_COMBOIO_LNG)
+
         waypoints = [{"lat": lat_origem, "lng": lng_origem}]
-        for no in caminho_nos:
-            if (no.position[0], no.position[1]) != (lat_origem, lng_origem) and (no.position[0], no.position[1]) != (lat_destino, lng_destino):
-                waypoints.append({"lat": no.position[0], "lng": no.position[1]})
+        if not (mesmo_lado and dist_direta < 400.0):
+            dist_restante = dist_direta
+            for no in caminho_nos:
+                d_orig = calcular_heuristica(no.position, ponto_origem)
+                d_dest = calcular_heuristica(no.position, ponto_destino)
+                if d_orig > 100.0 and d_dest > 100.0 and d_dest < dist_restante:
+                    waypoints.append({"lat": no.position[0], "lng": no.position[1]})
+                    dist_restante = d_dest
         waypoints.append({"lat": lat_destino, "lng": lng_destino})
 
         # Projetar os waypoints do A* nos passeios/ruas pedonais reais (servidor OSRM pedonal)
@@ -228,7 +252,6 @@ def calculate_route():
                     for step in leg.get("steps", []):
                         man = step.get("maneuver", {})
                         tipo = man.get("type", "")
-                        # Evitar repetições de 'arrive'/'depart' nos pontos intermédios
                         if tipo == "arrive" and leg_idx < len(legs) - 1:
                             continue
                         if tipo == "depart" and leg_idx > 0:

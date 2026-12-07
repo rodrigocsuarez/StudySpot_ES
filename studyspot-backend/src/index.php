@@ -58,6 +58,15 @@ if ($esta_logado) {
         <main class="w-full md:w-2/3 min-h-[50vh] md:h-full relative z-0 order-1 md:order-2">
             <div id="meuMapa" class="absolute inset-0 w-full h-full"></div>
 
+            <!-- Switch para alternar entre GPS Atual e Partida Manual arrastável -->
+            <div class="absolute top-3 right-3 z-[500] bg-white/95 backdrop-blur px-3 py-2 rounded-xl shadow-md border border-gray-200 flex items-center gap-2.5">
+                <span id="label-modo-origem" class="text-xs font-semibold text-gray-700">📍 GPS Atual</span>
+                <label class="relative inline-flex items-center cursor-pointer" title="Alternar entre localização atual e partida manual">
+                    <input type="checkbox" id="switch-origem-manual" onchange="alternarOrigemManual(this.checked)" class="sr-only peer">
+                    <div class="w-9 h-5 bg-gray-300 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                </label>
+            </div>
+
             <!-- Painel flutuante de navegação passo a passo (estilo Citymapper) -->
             <div id="painel-navegacao" class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[500] w-[92%] max-w-lg bg-white/95 backdrop-blur rounded-xl shadow-2xl border border-indigo-100 p-4">
                 <div class="flex items-center justify-between gap-2 border-b border-gray-100 pb-2 mb-2">
@@ -280,6 +289,6 @@ if ($esta_logado) {
         const utilizadorLogado = <?php echo isset($_SESSION['user_id']) ? 'true' : 'false'; ?>;
     </script>
     
-    <script src="js/app.js?v=4"></script>
+    <script src="Js/app.js?v=5"></script>
 </body>
 </html>

@@ -8,20 +8,89 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
 }).addTo(mapa);
 
-let minhaLatAtual = 38.7223; 
-let minhaLngAtual = -9.1393;
+let gpsLat = 38.7223;
+let gpsLng = -9.1393;
+let minhaLatAtual = gpsLat;
+let minhaLngAtual = gpsLng;
+let marcadorGps = null;
+
+let origemManualAtiva = false;
+let marcadorOrigemManual = null;
+let manualLat = 38.7685;
+let manualLng = -9.1025;
+let destinoAtualCoords = null;
+
+const iconeOrigemManual = L.divIcon({
+    className: '',
+    html: '<div style="background:#16a34a;color:#fff;width:28px;height:28px;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);font-size:14px;cursor:grab;">🚶</div>',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+});
+
+function alternarOrigemManual(ativar) {
+    origemManualAtiva = ativar;
+    const label = document.getElementById('label-modo-origem');
+
+    if (ativar) {
+        if (label) label.innerText = '🚶 Partida Manual';
+
+        if (!marcadorOrigemManual) {
+            marcadorOrigemManual = L.marker([manualLat, manualLng], {
+                draggable: true,
+                icon: iconeOrigemManual
+            }).bindPopup('<strong>Partida Manual</strong><br>Arrasta este ícone para simular outra origem!');
+
+            marcadorOrigemManual.on('dragend', function() {
+                const pos = marcadorOrigemManual.getLatLng();
+                manualLat = pos.lat;
+                manualLng = pos.lng;
+                minhaLatAtual = manualLat;
+                minhaLngAtual = manualLng;
+                if (destinoAtualCoords) {
+                    desenharRotaAteSpot(destinoAtualCoords[0], destinoAtualCoords[1]);
+                }
+            });
+        }
+
+        marcadorOrigemManual.addTo(mapa).openPopup();
+        minhaLatAtual = manualLat;
+        minhaLngAtual = manualLng;
+        mapa.flyTo([manualLat, manualLng], 15, { duration: 0.6 });
+    } else {
+        if (label) label.innerText = '📍 GPS Atual';
+
+        if (marcadorOrigemManual) {
+            mapa.removeLayer(marcadorOrigemManual);
+        }
+
+        minhaLatAtual = gpsLat;
+        minhaLngAtual = gpsLng;
+        mapa.flyTo([gpsLat, gpsLng], 14, { duration: 0.6 });
+    }
+
+    if (destinoAtualCoords) {
+        desenharRotaAteSpot(destinoAtualCoords[0], destinoAtualCoords[1]);
+    }
+}
 
 if ("geolocation" in navigator) {
     navigator.geolocation.getCurrentPosition(
         posicao => {
-            minhaLatAtual = posicao.coords.latitude;
-            minhaLngAtual = posicao.coords.longitude;
-            mapa.setView([minhaLatAtual, minhaLngAtual], 14); 
-            
-            L.circleMarker([minhaLatAtual, minhaLngAtual], {
+            gpsLat = posicao.coords.latitude;
+            gpsLng = posicao.coords.longitude;
+
+            if (!origemManualAtiva) {
+                minhaLatAtual = gpsLat;
+                minhaLngAtual = gpsLng;
+                mapa.setView([minhaLatAtual, minhaLngAtual], 14);
+            }
+
+            if (marcadorGps) mapa.removeLayer(marcadorGps);
+            marcadorGps = L.circleMarker([gpsLat, gpsLng], {
                 color: '#16a34a', fillColor: '#16a34a', fillOpacity: 0.5, radius: 8
-            }).addTo(mapa).bindPopup("Estás aqui!").openPopup();
-        }, 
+            }).addTo(mapa).bindPopup("Estás aqui!");
+            if (!origemManualAtiva) marcadorGps.openPopup();
+        },
         erro => {
             console.warn("Localização falhou ou foi recusada. Mantém a vista padrão.");
         },
@@ -90,9 +159,11 @@ function fecharNavegacao() {
     }
     passosRotaAtual = [];
     indicePassoAtual = 0;
+    destinoAtualCoords = null;
 }
 
 async function desenharRotaAteSpot(latDestino, lngDestino) {
+    destinoAtualCoords = [latDestino, lngDestino];
     try {
         const resposta = await fetch('/api/calculate-route', {
             method: 'POST',
