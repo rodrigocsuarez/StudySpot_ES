@@ -289,6 +289,6 @@ if ($esta_logado) {
         const utilizadorLogado = <?php echo isset($_SESSION['user_id']) ? 'true' : 'false'; ?>;
     </script>
     
-    <script src="Js/app.js?v=5"></script>
+    <script src="Js/app.js?v=6"></script>
 </body>
 </html>

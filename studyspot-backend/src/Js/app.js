@@ -8,6 +8,17 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     attribution: '&copy; OpenStreetMap contributors'
 }).addTo(mapa);
 
+// Delimitação visual da área de estudo coberta pelo grafo A* (Moscavide / Parque das Nações)
+L.circle([38.7735, -9.0998], {
+    radius: 750,
+    color: '#4f46e5',
+    weight: 2,
+    dashArray: '6, 8',
+    fillColor: '#4f46e5',
+    fillOpacity: 0.04,
+    interactive: false
+}).addTo(mapa);
+
 let gpsLat = 38.7223;
 let gpsLng = -9.1393;
 let minhaLatAtual = gpsLat;
