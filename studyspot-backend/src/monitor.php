@@ -70,15 +70,15 @@
                     <!-- Coluna 2: Frontends -->
                     <div class="flex flex-col justify-center gap-6">
                         <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 text-center -mb-3">2. Camada Frontend</p>
-                        <div id="node-front1" class="bg-slate-950 border-2 border-emerald-500 rounded-xl p-3.5 text-center shadow-lg">
-                            <div class="text-[11px] font-bold text-emerald-400">● ATIVO</div>
+                        <div id="node-front1" class="bg-slate-950 border-2 border-emerald-500 rounded-xl p-3.5 text-center shadow-lg transition">
+                            <div id="st-front1" class="text-[11px] font-bold text-emerald-400">● ONLINE</div>
                             <div class="font-bold text-sm text-white">frontend1</div>
-                            <div class="text-[10px] text-slate-400">UI / Apache PHP</div>
+                            <div id="info-front1" class="text-[10px] text-slate-400 font-mono">UI / Apache PHP</div>
                         </div>
-                        <div id="node-front2" class="bg-slate-950 border-2 border-emerald-500 rounded-xl p-3.5 text-center shadow-lg">
-                            <div class="text-[11px] font-bold text-emerald-400">● ATIVO</div>
+                        <div id="node-front2" class="bg-slate-950 border-2 border-emerald-500 rounded-xl p-3.5 text-center shadow-lg transition">
+                            <div id="st-front2" class="text-[11px] font-bold text-emerald-400">● ONLINE</div>
                             <div class="font-bold text-sm text-white">frontend2</div>
-                            <div class="text-[10px] text-slate-400">UI / Apache PHP</div>
+                            <div id="info-front2" class="text-[10px] text-slate-400 font-mono">UI / Apache PHP</div>
                         </div>
                     </div>
 
@@ -139,7 +139,7 @@
     </div>
 
     <script>
-        const temposQueda = { db1: null, db2: null, back1: null, back2: null };
+        const temposQueda = { front1: null, front2: null, back1: null, back2: null, db1: null, db2: null };
         let ultimaBdAtiva = null;
         let primeiraLeitura = true;
 
@@ -197,16 +197,16 @@
             let paths = '';
 
             // 1. LB -> Frontends
-            paths += criarCurva(centroDireito(lb, cont), centroEsquerdo(f1, cont), 'linha-ativa');
-            paths += criarCurva(centroDireito(lb, cont), centroEsquerdo(f2, cont), 'linha-ativa');
+            const cF1 = estado.frontend1.online ? 'linha-ativa' : 'linha-morta';
+            const cF2 = estado.frontend2.online ? 'linha-ativa' : 'linha-morta';
+            paths += criarCurva(centroDireito(lb, cont), centroEsquerdo(f1, cont), cF1);
+            paths += criarCurva(centroDireito(lb, cont), centroEsquerdo(f2, cont), cF2);
 
             // 2. Frontends -> Backends (Malha completa cruzada)
-            const cB1 = estado.backend1.online ? 'linha-ativa' : 'linha-morta';
-            const cB2 = estado.backend2.online ? 'linha-ativa' : 'linha-morta';
-            paths += criarCurva(centroDireito(f1, cont), centroEsquerdo(b1, cont), cB1);
-            paths += criarCurva(centroDireito(f1, cont), centroEsquerdo(b2, cont), cB2);
-            paths += criarCurva(centroDireito(f2, cont), centroEsquerdo(b1, cont), cB1);
-            paths += criarCurva(centroDireito(f2, cont), centroEsquerdo(b2, cont), cB2);
+            paths += criarCurva(centroDireito(f1, cont), centroEsquerdo(b1, cont), (estado.frontend1.online && estado.backend1.online) ? 'linha-ativa' : 'linha-morta');
+            paths += criarCurva(centroDireito(f1, cont), centroEsquerdo(b2, cont), (estado.frontend1.online && estado.backend2.online) ? 'linha-ativa' : 'linha-morta');
+            paths += criarCurva(centroDireito(f2, cont), centroEsquerdo(b1, cont), (estado.frontend2.online && estado.backend1.online) ? 'linha-ativa' : 'linha-morta');
+            paths += criarCurva(centroDireito(f2, cont), centroEsquerdo(b2, cont), (estado.frontend2.online && estado.backend2.online) ? 'linha-ativa' : 'linha-morta');
 
             // 3. Backends -> Bases de Dados
             const classeDb1 = !estado.db1.online ? 'linha-morta' : (estado.bd_ligada === 'db1' ? 'linha-ativa' : 'linha-standby');
@@ -231,7 +231,7 @@
             svg.innerHTML = paths;
         }
 
-        function atualizarNo(nome, online, extraInfo = '') {
+        function atualizarNo(nome, online, extraInfo = '', failoverMsg = '') {
             const card = document.getElementById(`node-${nome}`);
             const st = document.getElementById(`st-${nome}`);
             const info = document.getElementById(`info-${nome}`);
@@ -247,7 +247,7 @@
 
                 if (temposQueda[nome] !== null) {
                     const seg = ((Date.now() - temposQueda[nome]) / 1000).toFixed(2);
-                    addLog(`RECUPERAÇÃO: ${nome} voltou a ficar ONLINE em ${seg}s!`, 'text-emerald-400 font-bold');
+                    addLog(`RECUPERAÇÃO: ${nome} voltou a ficar ONLINE após ${seg}s!`, 'text-emerald-400 font-bold');
                     temposQueda[nome] = null;
                 }
             } else {
@@ -255,11 +255,11 @@
                 card.classList.add('border-red-500', 'bg-red-950/30');
                 st.className = 'text-[11px] font-bold text-red-400';
                 st.innerText = '✕ OFFLINE';
-                if (info) info.innerText = 'A reiniciar...';
+                if (info) info.innerText = 'Indisponível';
 
                 if (temposQueda[nome] === null) {
                     temposQueda[nome] = Date.now();
-                    addLog(`FALHA DETETADA: ${nome} ficou indisponível! Failover ativado.`, 'text-red-400 font-bold');
+                    addLog(failoverMsg || `FALHA DETETADA: ${nome} ficou indisponível! Failover ativado.`, 'text-red-400 font-bold');
                 }
             }
         }
@@ -268,25 +268,31 @@
             const t0 = performance.now();
             try {
                 const res = await fetch('api/status.php?_=' + Date.now());
+                if (!res.ok) return;
                 const data = await res.json();
                 const rtt = Math.round(performance.now() - t0);
 
-                document.getElementById('rtt-badge').innerText = `Latência: ${rtt} ms | BD Ativa: ${data.bd_ligada.toUpperCase()}`;
+                document.getElementById('rtt-badge').innerText = `Latência: ${rtt} ms | Atendido por: ${data.backend_respondeu} | BD: ${data.bd_ligada.toUpperCase()}`;
 
-                atualizarNo('back1', data.nos.backend1.online);
-                atualizarNo('back2', data.nos.backend2.online);
-                atualizarNo('db1', data.nos.db1.online, `${data.nos.db1.latencia_ms} ms | ${data.nos.db1.total_spots} spots`);
-                atualizarNo('db2', data.nos.db2.online, `${data.nos.db2.latencia_ms} ms | ${data.nos.db2.total_spots} spots`);
+                atualizarNo('front1', data.nos.frontend1.online, `UI / Apache · ${data.nos.frontend1.latencia_ms} ms`, `FAILOVER FRONTEND: frontend1 caiu! Tráfego comutado para frontend2 em ${rtt} ms.`);
+                atualizarNo('front2', data.nos.frontend2.online, `UI / Apache · ${data.nos.frontend2.latencia_ms} ms`, `FAILOVER FRONTEND: frontend2 caiu! Tráfego comutado para frontend1 em ${rtt} ms.`);
+                atualizarNo('back1', data.nos.backend1.online, `PHP + IA · ${data.nos.backend1.latencia_ms} ms`, `FAILOVER BACKEND: backend1 caiu! Pedidos assumidos por ${data.backend_respondeu} em ${rtt} ms.`);
+                atualizarNo('back2', data.nos.backend2.online, `PHP + IA · ${data.nos.backend2.latencia_ms} ms`, `FAILOVER BACKEND: backend2 caiu! Pedidos assumidos por ${data.backend_respondeu} em ${rtt} ms.`);
+                atualizarNo('db1', data.nos.db1.online, `${data.nos.db1.latencia_ms} ms | ${data.nos.db1.total_spots} spots`, `FALHA BD: db1 ficou indisponível!`);
+                atualizarNo('db2', data.nos.db2.online, `${data.nos.db2.latencia_ms} ms | ${data.nos.db2.total_spots} spots`, `FALHA BD: db2 ficou indisponível!`);
 
                 if (primeiraLeitura) {
-                    addLog(`Topologia sincronizada: Backend ligado ativamente a ${data.bd_ligada.toUpperCase()} (${data.nos.db1.total_spots} spots).`, 'text-emerald-400');
+                    const spotsAtivos = data.bd_ligada === 'db1' ? data.nos.db1.total_spots : data.nos.db2.total_spots;
+                    addLog(`Topologia sincronizada: ${data.backend_respondeu} ligado a ${data.bd_ligada.toUpperCase()} (${spotsAtivos} spots) · ${rtt} ms.`, 'text-emerald-400');
                     primeiraLeitura = false;
                 } else if (ultimaBdAtiva && ultimaBdAtiva !== data.bd_ligada && data.bd_ligada !== 'nenhuma') {
-                    addLog(`ROUTING: Backend comutou a ligação de dados para ${data.bd_ligada.toUpperCase()}.`, 'text-amber-300 font-bold');
+                    addLog(`FAILOVER BD: Ligação comutada de ${ultimaBdAtiva.toUpperCase()} para ${data.bd_ligada.toUpperCase()} em ${data.tempo_failover_bd_ms} ms (RTT total: ${rtt} ms).`, 'text-amber-300 font-bold');
                 }
                 ultimaBdAtiva = data.bd_ligada;
 
                 desenharLinhas({
+                    frontend1: data.nos.frontend1,
+                    frontend2: data.nos.frontend2,
                     backend1: data.nos.backend1,
                     backend2: data.nos.backend2,
                     db1: data.nos.db1,
@@ -294,13 +300,13 @@
                     bd_ligada: data.bd_ligada
                 });
             } catch (e) {
-                addLog('A aguardar resposta do servidor: ' + e.message, 'text-red-400');
+                // Ignora erros transitórios de rede durante a comutação entre nós
             }
         }
 
         window.addEventListener('resize', poll);
         poll();
-        setInterval(poll, 1000);
+        setInterval(poll, 400);
     </script>
 </body>
 </html>

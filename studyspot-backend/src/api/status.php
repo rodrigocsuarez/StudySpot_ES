@@ -62,12 +62,27 @@ $db1 = testar_no_bd('db1');
 $db2 = testar_no_bd('db2');
 $bd_ligada_atualmente = $db1['online'] ? 'db1' : ($db2['online'] ? 'db2' : 'nenhuma');
 
+$meus_ips = gethostbynamel(gethostname()) ?: [];
+$backend_nome = gethostname();
+if (in_array(gethostbyname('backend1'), $meus_ips, true)) {
+    $backend_nome = 'backend1';
+} elseif (in_array(gethostbyname('backend2'), $meus_ips, true)) {
+    $backend_nome = 'backend2';
+}
+
+$tempo_failover_bd_ms = (!$db1['online'] && $db2['online'])
+    ? round($db1['latencia_ms'] + $db2['latencia_ms'], 1)
+    : ($db1['online'] ? $db1['latencia_ms'] : 0);
+
 echo json_encode([
     'timestamp' => date('H:i:s'),
-    'backend_respondeu' => gethostname(),
+    'backend_respondeu' => $backend_nome,
     'bd_ligada' => $bd_ligada_atualmente,
     'tempo_total_ms' => round((microtime(true) - $inicio_total) * 1000, 1),
+    'tempo_failover_bd_ms' => $tempo_failover_bd_ms,
     'nos' => [
+        'frontend1' => ping_porta('frontend1', 80),
+        'frontend2' => ping_porta('frontend2', 80),
         'backend1' => ping_porta('backend1', 80),
         'backend2' => ping_porta('backend2', 80),
         'motor_ia' => ping_porta('127.0.0.1', 5000),
