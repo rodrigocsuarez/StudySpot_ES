@@ -1,16 +1,17 @@
 <?php
 // --- 1. SEGURANÇA DA SESSÃO ---
 session_start();
-require 'api/db_connect.php';
-$stmt = $pdo->prepare("SELECT pref_ruido, pref_wifi, pref_tomadas, pref_lotacao FROM utilizadores WHERE id = ?");
-$stmt->execute([$_SESSION['user_id']]);
-$userPrefs = $stmt->fetch(PDO::FETCH_ASSOC);
 
 // Se o utilizador não estiver logado, é redirecionado para a página de login
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit;
 }
+
+require 'api/db_connect.php';
+$stmt = $pdo->prepare("SELECT pref_ruido, pref_wifi, pref_tomadas, pref_lotacao FROM utilizadores WHERE id = ?");
+$stmt->execute([$_SESSION['user_id']]);
+$userPrefs = $stmt->fetch(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="pt-pt">
