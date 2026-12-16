@@ -5,55 +5,124 @@ services:
       - "8080:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - rede_publica
+    restart: unless-stopped
+    depends_on:
+      frontend1:
+        condition: service_healthy
+      frontend2:
+        condition: service_healthy
+
+  frontend1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./src:/var/www/html
+      - php_sessions:/tmp
+    networks:
+      - rede_publica
+      - rede_aplicacao
     restart: unless-stopped
     depends_on:
       backend1:
         condition: service_healthy
       backend2:
         condition: service_healthy
-      router_ai1:
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  frontend2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    volumes:
+      - ./src:/var/www/html
+      - php_sessions:/tmp
+    networks:
+      - rede_publica
+      - rede_aplicacao
+    restart: unless-stopped
+    depends_on:
+      backend1:
         condition: service_healthy
-      router_ai2:
+      backend2:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   backend1:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
     volumes:
       - ./src:/var/www/html
-    expose:
-      - "80"
+      - php_sessions:/tmp
+    networks:
+      - rede_aplicacao
+      - rede_dados
     restart: unless-stopped
+    depends_on:
+      db1:
+        condition: service_healthy
+      db2:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/get_spots.php') === false ? 1 : 0);"]
       interval: 5s
       timeout: 3s
-      retries: 3
-      start_period: 5s
+      retries: 5
+      start_period: 10s
 
   backend2:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
     volumes:
       - ./src:/var/www/html
-    expose:
-      - "80"
+      - php_sessions:/tmp
+    networks:
+      - rede_aplicacao
+      - rede_dados
     restart: unless-stopped
+    depends_on:
+      db1:
+        condition: service_healthy
+      db2:
+        condition: service_healthy
     healthcheck:
-      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/api/get_spots.php') === false ? 1 : 0);"]
       interval: 5s
       timeout: 3s
-      retries: 3
-      start_period: 5s
+      retries: 5
+      start_period: 10s
 
-  db_master:
+  db1:
     image: mysql:8.0
-    command: --server-id=1 --log-bin=mysql-bin
+    command: >
+      --server-id=1
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --auto-increment-increment=2
+      --auto-increment-offset=1
+      --gtid-mode=ON
+      --enforce-gtid-consistency=ON
     environment:
       MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: studyspot
-    ports:
-      - "3306:3306"
+      MYSQL_DATABASE: studyspot_db
     volumes:
       - db_master_data:/var/lib/mysql
+    networks:
+      - rede_dados
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
@@ -62,15 +131,23 @@ services:
       retries: 10
       start_period: 20s
 
-  db_slave:
+  db2:
     image: mysql:8.0
-    command: --server-id=2 --relay-log=relay-bin --read-only=ON
+    command: >
+      --server-id=2
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --auto-increment-increment=2
+      --auto-increment-offset=2
+      --gtid-mode=ON
+      --enforce-gtid-consistency=ON
     environment:
       MYSQL_ROOT_PASSWORD: root
-    ports:
-      - "3307:3306"
+      MYSQL_DATABASE: studyspot_db
     volumes:
       - db_slave_data:/var/lib/mysql
+    networks:
+      - rede_dados
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
@@ -79,30 +156,16 @@ services:
       retries: 10
       start_period: 20s
 
-  router_ai1:
-    build: ./router-service
-    expose:
-      - "5000"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 5000), 2)"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
-
-  router_ai2:
-    build: ./router-service
-    expose:
-      - "5000"
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 5000), 2)"]
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 5s
+networks:
+  rede_publica:
+    driver: bridge
+  rede_aplicacao:
+    driver: bridge
+  rede_dados:
+    driver: bridge
+    internal: true
 
 volumes:
   db_master_data:
   db_slave_data:
+  php_sessions:

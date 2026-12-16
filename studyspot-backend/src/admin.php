@@ -14,11 +14,31 @@ $count_spots = $pdo->query("SELECT COUNT(*) FROM spots WHERE status = 1")->fetch
 $count_pending = $pdo->query("SELECT COUNT(*) FROM spots WHERE status = 0")->fetchColumn();
 $count_reviews = $pdo->query("SELECT COUNT(*) FROM reviews")->fetchColumn();
 
-// Distribuição Categórica (Para Gráfico Circular)
-$grafico_dados = $pdo->query("SELECT tipo, COUNT(*) as total FROM spots WHERE status = 1 GROUP BY tipo")->fetchAll(PDO::FETCH_KEY_PAIR);
-$qtd_cafes = $grafico_dados['Café'] ?? 0;
-$qtd_bibliotecas = $grafico_dados['Biblioteca'] ?? 0;
-$qtd_coworks = $grafico_dados['Cowork'] ?? 0;
+// Distribuição Categórica (Normaliza acentos/maiúsculas e inclui qualquer categoria existente)
+$raw_tipos = $pdo->query("SELECT tipo, COUNT(*) as total FROM spots WHERE status = 1 GROUP BY tipo")->fetchAll(PDO::FETCH_ASSOC);
+$contagem_categorias = [
+    'Cafés' => 0,
+    'Bibliotecas' => 0,
+    'Coworks' => 0
+];
+
+foreach ($raw_tipos as $row) {
+    $tipo_norm = mb_strtolower(trim($row['tipo']), 'UTF-8');
+    $total = (int)$row['total'];
+    if (str_contains($tipo_norm, 'caf')) {
+        $contagem_categorias['Cafés'] += $total;
+    } elseif (str_contains($tipo_norm, 'biblio')) {
+        $contagem_categorias['Bibliotecas'] += $total;
+    } elseif (str_contains($tipo_norm, 'cowork')) {
+        $contagem_categorias['Coworks'] += $total;
+    } else {
+        $label_extra = ucfirst($row['tipo'] ?: 'Outros');
+        $contagem_categorias[$label_extra] = ($contagem_categorias[$label_extra] ?? 0) + $total;
+    }
+}
+
+$chart_labels = json_encode(array_keys($contagem_categorias));
+$chart_values = json_encode(array_values($contagem_categorias));
 
 // Qualidade Média Global da Plataforma (Para Gráfico de Barras)
 $medias_globais = $pdo->query("
@@ -117,7 +137,7 @@ $top_spots = $pdo->query("
                         <li class="py-3 flex justify-between items-center">
                             <div>
                                 <p class="font-bold text-sm text-gray-800 line-clamp-1"><?= htmlspecialchars($ts['nome']) ?></p>
-                                <span class="text-[10px] text-gray-500 uppercase"><?= $ts['tipo'] ?></span>
+                                <span class="text-[10px] text-gray-500 uppercase"><?= htmlspecialchars($ts['tipo']) ?></span>
                             </div>
                             <span class="bg-indigo-50 text-indigo-700 font-bold px-2 py-1 rounded text-xs">
                                 <?= $ts['total_reviews'] ?> reviews
@@ -140,10 +160,10 @@ $top_spots = $pdo->query("
         new Chart(document.getElementById('graficoTipos').getContext('2d'), {
             type: 'doughnut',
             data: {
-                labels: ['Cafés', 'Bibliotecas', 'Coworks'],
+                labels: <?= $chart_labels ?>,
                 datasets: [{
-                    data: [<?= $qtd_cafes ?>, <?= $qtd_bibliotecas ?>, <?= $qtd_coworks ?>],
-                    backgroundColor: ['#f59e0b', '#10b981', '#4f46e5'],
+                    data: <?= $chart_values ?>,
+                    backgroundColor: ['#f59e0b', '#10b981', '#4f46e5', '#ec4899', '#06b6d4'],
                     borderWidth: 0
                 }]
             },
@@ -172,7 +192,7 @@ $top_spots = $pdo->query("
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    y: { beginAtZero: true, max: 5 } // Força a escala a ser de 0 a 5
+                    y: { beginAtZero: true, max: 5 }
                 },
                 plugins: { legend: { display: false } }
             }
@@ -184,7 +204,7 @@ $top_spots = $pdo->query("
             const spots = await res.json();
             const lista = document.getElementById('lista-pendentes');
             
-            if(spots.length === 0) {
+            if(!Array.isArray(spots) || spots.length === 0) {
                 lista.innerHTML = `
                     <div class="col-span-full bg-white p-8 rounded-2xl border border-dashed border-gray-300 text-center">
                         <p class="text-gray-400 italic">Não há novos locais pendentes.</p>

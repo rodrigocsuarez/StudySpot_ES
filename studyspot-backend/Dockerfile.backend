@@ -1,0 +1,26 @@
+FROM php:8.2-apache
+
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-venv \
+    && docker-php-ext-install pdo pdo_mysql mysqli \
+    && a2enmod rewrite proxy proxy_http \
+    && rm -rf /var/lib/apt/lists/*
+
+# Encaminha /api/calculate-route internamente para o motor Python A* (127.0.0.1:5000)
+RUN printf '<VirtualHost *:80>\n\
+    DocumentRoot /var/www/html\n\
+    ProxyPreserveHost On\n\
+    ProxyPass /api/calculate-route http://127.0.0.1:5000/api/calculate-route\n\
+    ProxyPassReverse /api/calculate-route http://127.0.0.1:5000/api/calculate-route\n\
+</VirtualHost>\n' > /etc/apache2/sites-available/000-default.conf
+
+WORKDIR /opt/router-service
+COPY router-service/requirements.txt .
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+COPY router-service/app.py .
+
+WORKDIR /var/www/html
+
+CMD ["/bin/bash", "-c", "/opt/venv/bin/python /opt/router-service/app.py & apache2-foreground"]
