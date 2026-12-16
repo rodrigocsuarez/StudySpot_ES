@@ -1,6 +1,9 @@
+SET NAMES utf8mb4;
+SET CHARACTER SET utf8mb4;
+
 DROP DATABASE IF EXISTS studyspot_db;
 
-CREATE DATABASE IF NOT EXISTS studyspot_db;
+CREATE DATABASE IF NOT EXISTS studyspot_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE studyspot_db;
 
 CREATE TABLE utilizadores (

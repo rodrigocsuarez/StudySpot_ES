@@ -21,6 +21,7 @@ $userPrefs = $stmt->fetch(PDO::FETCH_ASSOC);
     <title>StudySpot | O Meu Perfil</title>
     
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Poppins', sans-serif; }
@@ -290,19 +291,47 @@ $userPrefs = $stmt->fetch(PDO::FETCH_ASSOC);
                 if (result.sucesso) {
                     fecharEdicao();
                     carregarMeusSpots(); // Refresh da lista
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Local Atualizado',
+                        text: 'As alterações foram guardadas com sucesso.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
                 } else {
-                    alert("Erro ao atualizar: " + result.erro);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Erro ao atualizar',
+                        text: result.erro || 'Não foi possível guardar as alterações.',
+                        confirmButtonColor: '#4f46e5'
+                    });
                 }
             } catch (e) {
-                alert("Erro de comunicação com o servidor.");
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Falha de comunicação',
+                    text: 'Não foi possível contactar o servidor.',
+                    confirmButtonColor: '#4f46e5'
+                });
             }
         });
 
         // --- LÓGICA DE ELIMINAÇÃO ---
         function confirmarEliminar(id) {
-            if (confirm("Tens a certeza que pretendes eliminar este local permanentemente?")) {
-                eliminarSpot(id);
-            }
+            Swal.fire({
+                icon: 'warning',
+                title: 'Eliminar local?',
+                text: 'Tens a certeza que pretendes eliminar este local permanentemente?',
+                showCancelButton: true,
+                confirmButtonColor: '#ef4444',
+                cancelButtonColor: '#6b7280',
+                confirmButtonText: 'Sim, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((resultado) => {
+                if (resultado.isConfirmed) {
+                    eliminarSpot(id);
+                }
+            });
         }
 
         async function eliminarSpot(id) {
@@ -315,11 +344,28 @@ $userPrefs = $stmt->fetch(PDO::FETCH_ASSOC);
 
                 if (result.sucesso) {
                     carregarMeusSpots();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Local Eliminado',
+                        text: 'O espaço foi removido permanentemente.',
+                        timer: 2000,
+                        showConfirmButton: false
+                    });
                 } else {
-                    alert("Erro ao eliminar: " + result.erro);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Erro ao eliminar',
+                        text: result.erro || 'Não foi possível eliminar o local.',
+                        confirmButtonColor: '#4f46e5'
+                    });
                 }
             } catch (e) {
-                alert("Ocorreu um problema ao processar o pedido.");
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Erro Crítico',
+                    text: 'Ocorreu um problema ao processar o pedido.',
+                    confirmButtonColor: '#4f46e5'
+                });
             }
         }
 

@@ -21,6 +21,10 @@ if ($esta_logado) {
     
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        html body.swal2-shown.swal2-height-auto,
+        html body.swal2-height-auto { height: 100vh !important; }
+    </style>
 </head>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
