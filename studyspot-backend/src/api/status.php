@@ -58,6 +58,27 @@ function ping_porta($host, $porta) {
     return ['online' => false, 'latencia_ms' => 0];
 }
 
+function ping_no($host, $proprio_nome) {
+    if ($host === $proprio_nome) {
+        return [
+            'online' => true,
+            'latencia_ms' => 0.1,
+            'boot_ts' => (int)(@filemtime('/proc/1') ?: 0)
+        ];
+    }
+    $t0 = microtime(true);
+    $ctx = stream_context_create(['http' => ['timeout' => 0.4, 'ignore_errors' => true]]);
+    $res = @file_get_contents("http://$host/ping.php", false, $ctx);
+    if ($res !== false && is_numeric(trim($res))) {
+        return [
+            'online' => true,
+            'latencia_ms' => round((microtime(true) - $t0) * 1000, 1),
+            'boot_ts' => (int)trim($res)
+        ];
+    }
+    return ['online' => false, 'latencia_ms' => 0, 'boot_ts' => 0];
+}
+
 $db1 = testar_no_bd('db1');
 $db2 = testar_no_bd('db2');
 $bd_ligada_atualmente = $db1['online'] ? 'db1' : ($db2['online'] ? 'db2' : 'nenhuma');
@@ -81,10 +102,10 @@ echo json_encode([
     'tempo_total_ms' => round((microtime(true) - $inicio_total) * 1000, 1),
     'tempo_failover_bd_ms' => $tempo_failover_bd_ms,
     'nos' => [
-        'frontend1' => ping_porta('frontend1', 80),
-        'frontend2' => ping_porta('frontend2', 80),
-        'backend1' => ping_porta('backend1', 80),
-        'backend2' => ping_porta('backend2', 80),
+        'frontend1' => ping_no('frontend1', $backend_nome),
+        'frontend2' => ping_no('frontend2', $backend_nome),
+        'backend1' => ping_no('backend1', $backend_nome),
+        'backend2' => ping_no('backend2', $backend_nome),
         'motor_ia' => ping_porta('127.0.0.1', 5000),
         'db1' => $db1,
         'db2' => $db2

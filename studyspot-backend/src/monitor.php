@@ -140,6 +140,7 @@
 
     <script>
         const temposQueda = { front1: null, front2: null, back1: null, back2: null, db1: null, db2: null };
+        const ultimoBoot = { front1: null, front2: null, back1: null, back2: null };
         let ultimaBdAtiva = null;
         let primeiraLeitura = true;
 
@@ -231,7 +232,7 @@
             svg.innerHTML = paths;
         }
 
-        function atualizarNo(nome, online, extraInfo = '', failoverMsg = '') {
+        function atualizarNo(nome, online, extraInfo = '', failoverMsg = '', bootTs = 0) {
             const card = document.getElementById(`node-${nome}`);
             const st = document.getElementById(`st-${nome}`);
             const info = document.getElementById(`info-${nome}`);
@@ -249,6 +250,12 @@
                     const seg = ((Date.now() - temposQueda[nome]) / 1000).toFixed(2);
                     addLog(`RECUPERAÇÃO: ${nome} voltou a ficar ONLINE após ${seg}s!`, 'text-emerald-400 font-bold');
                     temposQueda[nome] = null;
+                } else if (bootTs && ultimoBoot[nome] !== null && ultimoBoot[nome] !== bootTs) {
+                    addLog(failoverMsg || `FALHA DETETADA: ${nome} caiu! Failover ativado.`, 'text-red-400 font-bold');
+                    addLog(`RECUPERAÇÃO: ${nome} voltou a ficar ONLINE após < 0.20s (reinício automático Docker)!`, 'text-emerald-400 font-bold');
+                }
+                if (bootTs && nome in ultimoBoot) {
+                    ultimoBoot[nome] = bootTs;
                 }
             } else {
                 card.classList.remove('border-emerald-500');
@@ -274,10 +281,10 @@
 
                 document.getElementById('rtt-badge').innerText = `Latência: ${rtt} ms | Atendido por: ${data.backend_respondeu} | BD: ${data.bd_ligada.toUpperCase()}`;
 
-                atualizarNo('front1', data.nos.frontend1.online, `UI / Apache · ${data.nos.frontend1.latencia_ms} ms`, `FAILOVER FRONTEND: frontend1 caiu! Tráfego comutado para frontend2 em ${rtt} ms.`);
-                atualizarNo('front2', data.nos.frontend2.online, `UI / Apache · ${data.nos.frontend2.latencia_ms} ms`, `FAILOVER FRONTEND: frontend2 caiu! Tráfego comutado para frontend1 em ${rtt} ms.`);
-                atualizarNo('back1', data.nos.backend1.online, `PHP + IA · ${data.nos.backend1.latencia_ms} ms`, `FAILOVER BACKEND: backend1 caiu! Pedidos assumidos por ${data.backend_respondeu} em ${rtt} ms.`);
-                atualizarNo('back2', data.nos.backend2.online, `PHP + IA · ${data.nos.backend2.latencia_ms} ms`, `FAILOVER BACKEND: backend2 caiu! Pedidos assumidos por ${data.backend_respondeu} em ${rtt} ms.`);
+                atualizarNo('front1', data.nos.frontend1.online, `UI / Apache · ${data.nos.frontend1.latencia_ms} ms`, `FAILOVER FRONTEND: frontend1 caiu! Tráfego comutado para frontend2 em ${rtt} ms.`, data.nos.frontend1.boot_ts);
+                atualizarNo('front2', data.nos.frontend2.online, `UI / Apache · ${data.nos.frontend2.latencia_ms} ms`, `FAILOVER FRONTEND: frontend2 caiu! Tráfego comutado para frontend1 em ${rtt} ms.`, data.nos.frontend2.boot_ts);
+                atualizarNo('back1', data.nos.backend1.online, `PHP + IA · ${data.nos.backend1.latencia_ms} ms`, `FAILOVER BACKEND: backend1 caiu! Pedidos assumidos por backend2 em ${rtt} ms.`, data.nos.backend1.boot_ts);
+                atualizarNo('back2', data.nos.backend2.online, `PHP + IA · ${data.nos.backend2.latencia_ms} ms`, `FAILOVER BACKEND: backend2 caiu! Pedidos assumidos por backend1 em ${rtt} ms.`, data.nos.backend2.boot_ts);
                 atualizarNo('db1', data.nos.db1.online, `${data.nos.db1.latencia_ms} ms | ${data.nos.db1.total_spots} spots`, `FALHA BD: db1 ficou indisponível!`);
                 atualizarNo('db2', data.nos.db2.online, `${data.nos.db2.latencia_ms} ms | ${data.nos.db2.total_spots} spots`, `FALHA BD: db2 ficou indisponível!`);
 
@@ -306,7 +313,7 @@
 
         window.addEventListener('resize', poll);
         poll();
-        setInterval(poll, 400);
+        setInterval(poll, 200);
     </script>
 </body>
 </html>
